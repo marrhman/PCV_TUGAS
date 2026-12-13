@@ -34,3 +34,63 @@ print(np.round(konvolusi(f, w, tepi="zero"), 2))
 # Versi OpenCV. Perhatikan: filter2D menghitung KORELASI,
 # jadi untuk kernel tak simetris kernelnya perlu dibalik lebih dulu.
 hasil_cv = cv2.filter2D(f, -1, cv2.flip(w, -1), borderType=cv2.BORDER_REPLICATE)
+
+im = cv2.imread("image.jpg", cv2.IMREAD_GRAYSCALE)
+imf = im.astype(np.float64) # kerjakan dalam float, jangan uint8
+
+# ---------- Box filter ----------
+kernel_box = np.ones((3, 3), np.float32) / 9.0
+hasil_box = cv2.filter2D(im, -1, kernel_box, borderType=cv2.BORDER_REPLICATE)
+hasil_box2 = cv2.blur(im, (3, 3)) # jalan pintas, hasilnya sama
+
+# ---------- Gaussian ----------
+kernel_gauss = np.array([[1, 2, 1],
+                        [2, 4, 2],
+                        [1, 2, 1]], np.float32) / 16.0
+
+hasil_gauss = cv2.filter2D(im, -1, kernel_gauss, borderType=cv2.BORDER_REPLICATE)
+hasil_gauss2 = cv2.GaussianBlur(im, (5, 5), sigmaX=1.0) # sigma ditentukan sendiri
+
+# Melihat kernel Gaussian yang dipakai OpenCV (bentuk satu dimensi, karena terpisahkan)
+k1d = cv2.getGaussianKernel(ksize=5, sigma=1.0)
+print(np.round((k1d @ k1d.T), 4)) # kernel 2D hasil perkalian luar
+
+# ---------- Median, untuk derau salt and pepper ----------
+hasil_median = cv2.medianBlur(im, 3)
+
+# Membandingkan kekuatan penghalusan lewat simpangan baku
+for nama, hasil in [("asli", im), ("box", hasil_box), ("gauss", hasil_gauss), ("median", hasil_median)]:
+    print("%-8s simpangan baku = %.2f" % (nama, hasil.std()))
+
+# ---------- Laplacian dan penajamannya ----------
+kernel_lap = np.array([[0, 1, 0],
+                    [1, -4, 1],
+                    [0, 1, 0]], np.float64)
+lap = cv2.filter2D(imf, -1, kernel_lap, borderType=cv2.BORDER_REPLICATE)
+
+# pusat kernel bernilai -4, maka citra dikurangi Laplacian-nya
+tajam = imf - lap
+tajam = np.clip(tajam, 0, 255).astype(np.uint8) # WAJIB dipotong
+
+# Laplacian bawaan OpenCV, hasilnya setara
+lap_cv = cv2.Laplacian(im, cv2.CV_64F, ksize=1)
+
+# ---------- Unsharp masking dan highboost ----------
+def unsharp(im, k=1.0, ukuran=3):
+    imf = im.astype(np.float64)
+    halus = cv2.blur(imf, (ukuran, ukuran)) # versi halus
+    mask = imf - halus # bagian yang hilang
+    hasil = imf + k * mask # dikembalikan, dikuatkan k
+    return np.clip(hasil, 0, 255).astype(np.uint8)
+
+hasil_unsharp = unsharp(im, k=1.0) # unsharp masking
+hasil_highboost = unsharp(im, k=2.5) # highboost, penajaman lebih kuat
+
+# ---------- Sobel ----------
+gx = cv2.Sobel(imf, cv2.CV_64F, 1, 0, ksize=3) # turunan arah x
+gy = cv2.Sobel(imf, cv2.CV_64F, 0, 1, ksize=3) # turunan arah y
+besar = np.abs(gx) + np.abs(gy) # hampiran murah
+besar_tepat = np.sqrt(gx**2 + gy**2) # bentuk sebenarnya
+arah = np.arctan2(gy, gx) # arah gradien, radian
+
+tepi = np.clip(besar, 0, 255).astype(np.uint8)
