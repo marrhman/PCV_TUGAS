@@ -77,7 +77,7 @@ print("Nilai maksimum H pada OpenCV HSV:", h.max())  # 179, bukan 360
 # batas warna merah bata: 10 derajat -> 5 pada skala OpenCV
 bawah = np.array([0, 50, 50])
 atas = np.array([15, 255, 255])
-mask = cv2.inRange(hsv, bawah, atas)
+mask = cv2.inRange(hsv, bawah, atas) # bawah dan atas merupakan contoh range awal
 
 # ---------- TAMPILAN ----------
 # cv2.imshow mengharapkan format BGR untuk citra berwarna
